@@ -18,7 +18,7 @@
   h1{font-size:clamp(30px,5vw,52px);margin:6px 0 8px;line-height:1.05}
   h1 em{color:var(--teal)}
   .lede{font-size:18px;line-height:1.5;max-width:760px;color:#3c4457;margin:0}
-  main{max-width:1120px;margin:0 auto;padding:18px 20px 40px;display:grid;grid-template-columns:320px 1fr;gap:18px}
+  main{max-width:1120px;margin:0 auto;padding:18px 20px 40px;display:grid;grid-template-columns:320px 1fr;gap:18px;align-items:start}
   @media(max-width:820px){main{grid-template-columns:1fr}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 2px 10px rgba(29,36,51,.06)}
   h2{font-size:20px;margin:0 0 10px}
@@ -207,7 +207,7 @@ const PROBLEMS = [
 ];
 
 const SAMPLE_CLASS = {"Conceptual":14,"Procedural":8,"Reading the question":6,"Sign / slip":5};
-let state = {current:0, selected:null, phase:"answer", variantSelected:null,
+let state = {current:0, selected:null, phase:"answer", variantSelected:null, firstCorrect:false,
   stats:{attempts:0, first:0, variant:0, errors:{}, done:{}}};
 try{ const saved = JSON.parse(localStorage.getItem("waa_stats")); if(saved) state.stats = saved; }catch(e){}
 
@@ -219,7 +219,7 @@ function renderPicker(){
     `<button class="pick ${i===state.current?'active':''}" data-i="${i}">
        <span class="subj">${p.subject}</span>${state.stats.done[p.id]?'<span class="done">✓</span>':''}
        <span class="concept">${p.concept}</span></button>`).join("");
-  document.querySelectorAll(".pick").forEach(b=>b.onclick=()=>{state.current=+b.dataset.i;state.selected=null;state.phase="answer";state.variantSelected=null;render();});
+  document.querySelectorAll(".pick").forEach(b=>b.onclick=()=>{state.current=+b.dataset.i;state.selected=null;state.phase="answer";state.variantSelected=null;state.firstCorrect=false;render();$("stage").scrollIntoView({behavior:"smooth",block:"start"});});
 }
 function bars(counts, cls){
   const max = Math.max(1,...Object.values(counts));
@@ -239,7 +239,10 @@ function renderPattern(){
       "Procedural":"Slow down and name each step; your understanding is ahead of your execution.",
       "Reading the question":"Underline what is actually asked before calculating. Cheap fix, big payoff.",
       "Sign / slip":"Rewrite the expression first, then compute. Most slips happen mid-step."}[top];
-    $("patternNote").textContent = `Dominant error so far: ${top}. ${advice}`;
+    const tied = ERROR_TYPES.filter(t=>(state.stats.errors[t]||0)===(state.stats.errors[top]||0));
+    $("patternNote").textContent = tied.length>1
+      ? `Tied so far: ${tied.join(" and ")}. A few more cases will separate them.`
+      : `Dominant error so far: ${top}. ${advice}`;
   }
   $("classPattern").innerHTML = bars(SAMPLE_CLASS, ["","amber","teal","violet"]);
 }
@@ -262,7 +265,7 @@ function renderStage(){
       <span class="tag ${o.correct?'good':''}">${o.correct?'Correct — and here is why it was tempting':'Cause of error: '+o.err}</span>
       <p>${o.why}</p><div class="fix"><b>The fix:</b> ${o.fix}</div></div>`;
     if(state.phase==="autopsy"){
-      html += `<div class="variant"><span class="tag teal">Prove it — same trap</span>
+      html += `<div class="variant"><span class="tag teal">${o.correct?'Stretch check — same trap, new numbers':'Prove it — same trap'}</span>
         <div class="q" style="font-size:20px">${p.variant.prompt}</div><div class="options">`;
       p.variant.options.forEach((t,i)=>{
         html += `<button class="opt ${i===state.variantSelected?'sel':''}" data-v="${i}">${t}</button>`;
@@ -270,7 +273,7 @@ function renderStage(){
       html += `</div><button class="btn teal" id="variantBtn" ${state.variantSelected===null?"disabled":""}>Check variant</button></div>`;
     } else if(state.phase==="done"){
       const won = state.variantSelected===p.variant.answer;
-      html += `<div class="variant"><span class="tag ${won?'good':'violet'}">${won?'Trap beaten':'Trap sprang again'}</span>
+      html += `<div class="variant"><span class="tag ${won?'good':'violet'}">${o.correct?(won?'Stretch check passed':'Stretch check missed'):(won?'Trap beaten':'Trap sprang again')}</span>
         <p style="line-height:1.55">${p.variant.explain}</p>
         <button class="btn" id="nextBtn">${state.current<PROBLEMS.length-1?'Next case file':'Back to first case'}</button></div>`;
     }
@@ -282,20 +285,22 @@ function renderStage(){
   if(check) check.onclick = ()=>{
     const o = p.options[state.selected];
     state.stats.attempts++;
+    state.firstCorrect = !!o.correct;
     if(o.correct) state.stats.first++;
     else state.stats.errors[o.err] = (state.stats.errors[o.err]||0)+1;
     state.phase = "autopsy"; save(); render();
   };
   const vb = $("variantBtn");
   if(vb) vb.onclick = ()=>{
-    if(state.variantSelected===p.variant.answer) state.stats.variant++;
+    if(state.variantSelected===p.variant.answer && !state.firstCorrect) state.stats.variant++;
     state.stats.done[p.id] = true;
     state.phase = "done"; save(); render();
   };
   const nb = $("nextBtn");
   if(nb) nb.onclick = ()=>{
     state.current = (state.current+1)%PROBLEMS.length;
-    state.selected=null; state.variantSelected=null; state.phase="answer"; render();
+    state.selected=null; state.variantSelected=null; state.firstCorrect=false; state.phase="answer"; render();
+    $("stage").scrollIntoView({behavior:"smooth",block:"start"});
   };
 }
 function render(){ renderPicker(); renderPattern(); renderStage(); }
