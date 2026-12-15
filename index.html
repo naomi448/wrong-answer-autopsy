@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wrong Answer Autopsy — learn from the mistake, not just the mark</title>
+<style>
+  :root{
+    --ink:#1d2433; --paper:#f7f3ea; --card:#fffdf7; --line:#e3d9c6;
+    --coral:#e4572e; --teal:#147d74; --amber:#f2b33d; --violet:#6c5ce7;
+    --muted:#6b7280; --good:#1e8e5a; --bad:#c0392b;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,'Times New Roman',serif;background:var(--paper);color:var(--ink)}
+  .sans{font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}
+  header{padding:28px 20px 10px;max-width:1120px;margin:0 auto}
+  .kicker{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;letter-spacing:.18em;text-transform:uppercase;font-size:12px;color:var(--coral);font-weight:700}
+  h1{font-size:clamp(30px,5vw,52px);margin:6px 0 8px;line-height:1.05}
+  h1 em{color:var(--teal)}
+  .lede{font-size:18px;line-height:1.5;max-width:760px;color:#3c4457;margin:0}
+  main{max-width:1120px;margin:0 auto;padding:18px 20px 40px;display:grid;grid-template-columns:320px 1fr;gap:18px}
+  @media(max-width:820px){main{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 2px 10px rgba(29,36,51,.06)}
+  h2{font-size:20px;margin:0 0 10px}
+  h3{font-size:16px;margin:16px 0 8px}
+  .small{font-size:13px;color:var(--muted);line-height:1.5}
+  .picker{display:flex;flex-direction:column;gap:8px}
+  .pick{text-align:left;border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;cursor:pointer;font-family:inherit}
+  .pick:hover{border-color:var(--teal)}
+  .pick.active{border-color:var(--teal);background:#e9f4f1}
+  .pick .subj{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--coral);font-weight:700}
+  .pick .concept{font-weight:700;display:block;margin-top:2px}
+  .pick .done{float:right;color:var(--good);font-weight:700}
+  .q{font-size:24px;line-height:1.35;margin:6px 0 4px}
+  .meta{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .options{display:grid;gap:10px;margin-top:16px}
+  .opt{text-align:left;font-size:18px;font-family:inherit;padding:14px 16px;border:2px solid var(--line);border-radius:12px;background:#fff;cursor:pointer}
+  .opt:hover{border-color:var(--amber)}
+  .opt.sel{border-color:var(--violet);background:#f0edff}
+  .opt.right{border-color:var(--good);background:#e8f6ee}
+  .opt.wrong{border-color:var(--bad);background:#fdeeec}
+  .btn{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;font-weight:700;font-size:15px;border:0;border-radius:999px;padding:12px 22px;cursor:pointer;background:var(--ink);color:#fff;margin-top:16px}
+  .btn:disabled{opacity:.35;cursor:not-allowed}
+  .btn.alt{background:#fff;color:var(--ink);border:2px solid var(--ink)}
+  .btn.teal{background:var(--teal)}
+  .autopsy{margin-top:18px;border-left:6px solid var(--coral);background:#fff6ef;border-radius:0 12px 12px 0;padding:16px}
+  .autopsy.good{border-left-color:var(--good);background:#eef8f1}
+  .tag{display:inline-block;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--coral);color:#fff}
+  .tag.good{background:var(--good)} .tag.teal{background:var(--teal)} .tag.violet{background:var(--violet)}
+  .autopsy p{line-height:1.55;margin:10px 0 0}
+  .fix{background:#fff;border:1px dashed var(--amber);border-radius:10px;padding:12px;margin-top:12px;line-height:1.5}
+  .variant{margin-top:18px;border:2px solid var(--teal);border-radius:14px;padding:16px;background:#f2faf8}
+  .bar-row{display:grid;grid-template-columns:110px 1fr 28px;gap:8px;align-items:center;margin:7px 0;font-family:-apple-system,'Segoe UI',Roboto,sans-serif;font-size:13px}
+  .bar{height:12px;background:#eee5d2;border-radius:999px;overflow:hidden}
+  .bar i{display:block;height:100%;background:var(--coral);border-radius:999px}
+  .bar i.teal{background:var(--teal)} .bar i.amber{background:var(--amber)} .bar i.violet{background:var(--violet)}
+  .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center;margin:10px 0}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 4px}
+  .stat b{font-size:24px;display:block}
+  .stat span{font-family:-apple-system,'Segoe UI',Roboto,sans-serif;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  footer{max-width:1120px;margin:0 auto;padding:0 20px 34px;color:var(--muted);font-size:13px;line-height:1.6}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">ConstructEd 2026 · Understand &amp; Diagnose</div>
+  <h1>Wrong Answer <em>Autopsy</em></h1>
+  <p class="lede">A red cross tells a learner <b>that</b> they are wrong. It never tells them <b>why</b>.
+  Pick an answer — right or wrong — and this tool dissects the thinking behind it, names the error,
+  then sets a variant question that springs the same trap again.</p>
+</header>
+
+<main>
+  <aside>
+    <section class="card">
+      <h2>Case files</h2>
+      <p class="small">Twelve problems. Every wrong option was written to match a real, named misconception — so the diagnosis is specific, never generic.</p>
+      <div class="picker" id="picker"></div>
+    </section>
+
+    <section class="card" style="margin-top:18px">
+      <h2>Your error pattern</h2>
+      <div class="stats">
+        <div class="stat"><b id="stAttempts">0</b><span>attempts</span></div>
+        <div class="stat"><b id="stFirst">0</b><span>right first try</span></div>
+        <div class="stat"><b id="stVariant">0</b><span>traps beaten</span></div>
+      </div>
+      <div id="pattern"></div>
+      <p class="small" id="patternNote">Answer a few questions and your dominant error type will show up here — the thing to practise next, not just “more questions”.</p>
+      <button class="btn alt" id="copyBtn" type="button">Copy my summary</button>
+      <button class="btn alt" id="resetBtn" type="button">Reset</button>
+
+      <h3>Teacher view <span class="tag teal">sample class</span></h3>
+      <p class="small">The same data, aggregated: which misconception should tomorrow's lesson attack first?</p>
+      <div id="classPattern"></div>
+    </section>
+  </aside>
+
+  <section class="card" id="stage" aria-live="polite"></section>
+</main>
+
+<footer>
+  Built solo for ConstructEd 2026. No account, no backend, no API key — every diagnosis is deterministic and
+  explainable, mapped from the exact option chosen. AI assistance was used to build this prototype and is disclosed
+  in the project write-up; the error taxonomy and problem design are the author's.
+</footer>
+
+<script>
+const ERROR_TYPES = ["Conceptual","Procedural","Reading the question","Sign / slip"];
+const PROBLEMS = [
+ {id:"frac",subject:"Maths",concept:"Adding fractions",prompt:"What is 1/2 + 1/3?",
+  options:[
+   {t:"2/5",err:"Conceptual",why:"You added the tops and the bottoms separately (1+1 and 2+3). Fractions do not add like that — the denominator names the size of the pieces, and halves and thirds are different-sized pieces.",fix:"Rename both fractions as sixths first: 1/2 = 3/6 and 1/3 = 2/6. Now the pieces match, so 3/6 + 2/6 = 5/6."},
+   {t:"5/6",correct:true,why:"Correct — common denominator of 6, then add the numerators: 3/6 + 2/6 = 5/6.",fix:"The trap here is adding denominators. You avoided it by resizing the pieces first."},
+   {t:"1/6",err:"Procedural",why:"You multiplied the fractions (1/2 × 1/3) instead of adding them. The procedure you ran belongs to a different operation.",fix:"Check the operator before the method: '+' means rename to a common denominator; '×' means multiply straight across."},
+   {t:"2/6",err:"Sign / slip",why:"You found the common denominator 6 but added the original numerators (1+1) without rescaling them.",fix:"When the denominator changes, the numerator must change by the same factor: 1/2 becomes 3/6, not 1/6."}],
+  variant:{prompt:"Same trap, new numbers: what is 1/4 + 1/2?",options:["2/6","3/4","1/8","2/4"],answer:1,explain:"Rename as quarters: 1/4 + 2/4 = 3/4."}},
+
+ {id:"pct",subject:"Maths",concept:"Percentage discount",prompt:"A jacket costs $80. It is discounted by 25%. What do you pay?",
+  options:[
+   {t:"$20",err:"Reading the question",why:"$20 is the size of the discount, not the price you pay. The question asks for the final price.",fix:"Two steps: discount = 25% of $80 = $20; pay = $80 − $20 = $60. Always re-read what is being asked."},
+   {t:"$55",err:"Procedural",why:"You subtracted 25 dollars instead of 25 percent. A percent is a proportion, not a fixed amount.",fix:"25% means a quarter of the price: $80 ÷ 4 = $20 off, so you pay $60."},
+   {t:"$60",correct:true,why:"Correct — 25% of $80 is $20, and $80 − $20 = $60.",fix:"You also avoided answering with the discount amount instead of the final price."},
+   {t:"$100",err:"Conceptual",why:"You added 25% instead of subtracting it — a discount lowers the price, it never raises it.",fix:"Sanity check direction: after a discount, the answer must be smaller than $80."}],
+  variant:{prompt:"Same trap, new numbers: a $50 game is discounted by 10%. What do you pay?",options:["$40","$5","$45","$55"],answer:2,explain:"10% of $50 is $5 off, so you pay $45 — not the $5 discount itself."}},
+
+ {id:"alg",subject:"Maths",concept:"Solving equations",prompt:"Solve for x: 3x − 5 = 16",
+  options:[
+   {t:"x = 7",correct:true,why:"Correct — add 5 to both sides (3x = 21), then divide by 3 (x = 7).",fix:"Undo operations in reverse order: addition/subtraction first, then multiplication."},
+   {t:"x = 11/3",err:"Sign / slip",why:"You moved the −5 across as another −5, giving 3x = 11. Moving a term across '=' flips its sign.",fix:"3x − 5 = 16 → 3x = 16 + 5 = 21 → x = 7. Whatever you do to one side, do to the other."},
+   {t:"x = 21",err:"Procedural",why:"You stopped one step early: 3x = 21 is not x = 21. The 3 still has to be undone.",fix:"Finish the chain: divide both sides by 3 to isolate x = 7."},
+   {t:"x = 3",err:"Conceptual",why:"This looks like dividing 16 − 5 − 2 or guessing a small whole number. An equation is a balance, not a puzzle to guess at.",fix:"Keep the balance: add 5 to both sides, then divide both sides by 3."}],
+  variant:{prompt:"Same trap, new numbers: solve 2x + 6 = 14",options:["x = 10","x = 7","x = 4","x = 3"],answer:2,explain:"Subtract 6 from both sides (2x = 8), then divide by 2: x = 4."}},
+
+ {id:"exp",subject:"Maths",concept:"Exponent rules",prompt:"What is 2³ × 2²?",
+  options:[
+   {t:"2⁶ = 64",err:"Conceptual",why:"You multiplied the exponents (3 × 2). That rule belongs to a power of a power, like (2³)² — not to multiplying two powers.",fix:"Count the factors: 2³ × 2² is five 2s multiplied, so the exponents add: 2⁵ = 32."},
+   {t:"2⁵ = 32",correct:true,why:"Correct — same base, so add the exponents: 3 + 2 = 5.",fix:"Multiplying exponents is the classic trap; it only applies to (aᵐ)ⁿ."},
+   {t:"12",err:"Procedural",why:"You worked out 2×3 + 2×2 or similar — treating the exponent as a multiplier instead of repeated multiplication.",fix:"2³ means 2×2×2 = 8, not 2×3 = 6. Expand first if unsure."},
+   {t:"4⁵ = 1024",err:"Conceptual",why:"You multiplied the bases as well as adding exponents. The base stays 2; only the count of factors grows.",fix:"Same base in, same base out: 2³ × 2² = 2⁵."}],
+  variant:{prompt:"Same trap, new numbers: what is 3² × 3³?",options:["3⁶ = 729","3⁵ = 243","18","9⁵"],answer:1,explain:"Same base, add exponents: 2 + 3 = 5, so 3⁵ = 243."}},
+
+ {id:"tri",subject:"Maths",concept:"Area of a triangle",prompt:"A triangle has base 10 cm and height 6 cm. What is its area?",
+  options:[
+   {t:"60 cm²",err:"Procedural",why:"You calculated base × height but forgot the halving step. That is the area of the rectangle around the triangle.",fix:"A triangle is half its bounding rectangle: (10 × 6) ÷ 2 = 30 cm²."},
+   {t:"30 cm²",correct:true,why:"Correct — (base × height) ÷ 2 = 60 ÷ 2 = 30 cm².",fix:"Forgetting the ÷2 is the most common triangle error; you remembered it."},
+   {t:"16 cm²",err:"Conceptual",why:"You added base + height. Area measures surface covered, so lengths multiply — they never add.",fix:"If the unit is cm², two lengths must have been multiplied somewhere."},
+   {t:"26 cm²",err:"Reading the question",why:"26 looks like a perimeter-style calculation. The question asks for area, not distance around the edge.",fix:"Area = surface (cm²); perimeter = boundary (cm). Check which one is asked."}],
+  variant:{prompt:"Same trap, new numbers: base 8 cm, height 5 cm. Area?",options:["40 cm²","13 cm²","20 cm²","18 cm²"],answer:2,explain:"(8 × 5) ÷ 2 = 20 cm²."}},
+
+ {id:"prob",subject:"Maths",concept:"Probability",prompt:"A bag has 3 red and 5 blue marbles. You pick one at random. P(red) = ?",
+  options:[
+   {t:"3/5",err:"Conceptual",why:"You compared red to blue (part-to-part). Probability compares the part to the whole.",fix:"Whole bag = 3 + 5 = 8 marbles, so P(red) = 3/8."},
+   {t:"3/8",correct:true,why:"Correct — 3 favourable outcomes out of 8 total.",fix:"Part-to-whole, not part-to-part: that distinction is the whole question."},
+   {t:"5/8",err:"Reading the question",why:"5/8 is P(blue). You calculated a correct probability — for the wrong colour.",fix:"Circle the event asked for ('red') before counting anything."},
+   {t:"1/3",err:"Procedural",why:"This treats '3 red' as '1 in 3' without counting the blue marbles at all.",fix:"Denominator first: total outcomes = 8. Then numerator: red = 3."}],
+  variant:{prompt:"Same trap, new numbers: 2 green and 6 yellow counters. P(green) = ?",options:["2/6","6/8","1/2","1/4"],answer:3,explain:"2 green out of 8 total = 2/8 = 1/4."}},
+
+ {id:"dens",subject:"Science",concept:"Density",prompt:"An object has mass 100 g and volume 25 cm³. What is its density?",
+  options:[
+   {t:"2500 g/cm³",err:"Procedural",why:"You multiplied mass × volume. Density is mass packed into each unit of volume — a division.",fix:"Density = mass ÷ volume = 100 ÷ 25 = 4 g/cm³."},
+   {t:"0.25 g/cm³",err:"Conceptual",why:"You divided volume by mass — the ratio is upside down. The unit g/cm³ tells you grams go on top.",fix:"Read the unit as the recipe: g/cm³ means grams divided by cubic centimetres."},
+   {t:"4 g/cm³",correct:true,why:"Correct — 100 g ÷ 25 cm³ = 4 g/cm³.",fix:"Using the unit as a formula check is a habit worth keeping."},
+   {t:"75 g/cm³",err:"Conceptual",why:"You subtracted volume from mass. Density is not a difference; it is how tightly mass is packed.",fix:"Ask 'how many grams in each cm³?' — that is 100 shared among 25, so 4."}],
+  variant:{prompt:"Same trap, new numbers: mass 60 g, volume 20 cm³. Density?",options:["1200 g/cm³","3 g/cm³","1/3 g/cm³","40 g/cm³"],answer:1,explain:"60 ÷ 20 = 3 g/cm³."}},
+
+ {id:"photo",subject:"Science",concept:"Photosynthesis",prompt:"A tree gains 50 kg of dry mass as it grows. Where does most of that mass come from?",
+  options:[
+   {t:"Minerals absorbed from the soil",err:"Conceptual",why:"This is the classic misconception — soil contributes only a tiny fraction. If mass came from soil, the soil would visibly shrink.",fix:"Most dry mass is carbon from CO₂ in the air, fixed into sugars during photosynthesis."},
+   {t:"Carbon dioxide from the air",correct:true,why:"Correct — photosynthesis builds sugars from CO₂; that carbon becomes wood, leaves and roots.",fix:"Plants are quite literally built out of air, plus water."},
+   {t:"Water alone",err:"Conceptual",why:"Water contributes hydrogen and oxygen, but the carbon skeleton of the tree cannot come from water — it has no carbon.",fix:"Track the atoms: carbon must enter from somewhere, and only CO₂ supplies it."},
+   {t:"Sunlight converted into matter",err:"Conceptual",why:"Sunlight supplies energy, not matter. Energy drives the building; it is not the bricks.",fix:"Separate energy from matter: light = power source, CO₂ + water = raw materials."}],
+  variant:{prompt:"Same trap, new setting: a potted plant gains mass but the soil mass barely changes. Best explanation?",options:["Roots create matter","Mass comes mainly from air (CO₂)","Water turns into soil","Sunlight becomes wood"],answer:1,explain:"The carbon in new tissue comes from CO₂ in the air."}},
+
+ {id:"force",subject:"Science",concept:"Forces in balance",prompt:"A book rests motionless on a table. Which statement is true?",
+  options:[
+   {t:"Only gravity acts on the book",err:"Conceptual",why:"If only gravity acted, the book would accelerate downward through the table. Something must push up.",fix:"The table exerts an upward normal force equal to the book's weight."},
+   {t:"Gravity and the table's push balance",correct:true,why:"Correct — weight down, normal force up, net force zero, so no acceleration.",fix:"Motionless (or steady motion) always means balanced forces."},
+   {t:"The table's push is stronger, holding it up",err:"Conceptual",why:"If the push were stronger, the net force would be upward and the book would accelerate up. It does not.",fix:"Balanced means exactly equal — not 'strong enough'."},
+   {t:"No forces act because it is not moving",err:"Conceptual",why:"Not moving means net force is zero, not that forces are absent. Gravity never switches off.",fix:"Zero net force ≠ zero forces. Two equal opposite forces also give zero."}],
+  variant:{prompt:"Same trap, new setting: a car cruises at constant velocity on a straight road. Net force?",options:["Forward, to keep it moving","Zero — forces balance","Backward, from friction only","Equal to its weight"],answer:1,explain:"Constant velocity means zero acceleration, so net force is zero."}},
+
+ {id:"mean",subject:"Maths",concept:"Mean vs other averages",prompt:"Scores: 4, 6, 10. What is the mean?",
+  options:[
+   {t:"20",err:"Procedural",why:"You added the scores but stopped before dividing. The sum is only step one of the mean.",fix:"Mean = total ÷ count = 20 ÷ 3 ≈ 6.67."},
+   {t:"6",err:"Reading the question",why:"6 is the median (middle value), not the mean. The question asked for a specific average.",fix:"Mean shares the total equally; median picks the middle. They answer different questions."},
+   {t:"≈ 6.67",correct:true,why:"Correct — (4 + 6 + 10) ÷ 3 = 20 ÷ 3 ≈ 6.67.",fix:"A mean does not have to be one of the original values, or even a whole number."},
+   {t:"10",err:"Reading the question",why:"10 is the maximum score. The mean summarises all values, not the best one.",fix:"If your 'average' equals the largest value, something has gone wrong."}],
+  variant:{prompt:"Same trap, new numbers: scores 2, 4, 9. Mean?",options:["15","4","5","9"],answer:2,explain:"(2 + 4 + 9) ÷ 3 = 15 ÷ 3 = 5."}},
+
+ {id:"neg",subject:"Maths",concept:"Subtracting negatives",prompt:"What is −3 − (−5)?",
+  options:[
+   {t:"−8",err:"Sign / slip",why:"You treated it as −3 − 5. Subtracting a negative is the opposite of adding it.",fix:"− (−5) means remove a debt of 5: −3 + 5 = 2. Two negatives in a row flip to plus."},
+   {t:"2",correct:true,why:"Correct — subtracting −5 is adding 5, so −3 + 5 = 2.",fix:"On a number line, subtracting moves left — but subtracting a negative moves right."},
+   {t:"8",err:"Sign / slip",why:"You added the magnitudes and dropped the signs entirely: 3 + 5 = 8, but the starting point was −3, not 3.",fix:"Keep the first sign: start at −3, move 5 steps right, land on 2."},
+   {t:"−2",err:"Procedural",why:"You did 5 − 3 = 2 and kept a negative sign. The order matters: −3 − (−5) is not −(5 − 3).",fix:"Rewrite first: −3 + 5, then calculate. Rewriting prevents most sign errors."}],
+  variant:{prompt:"Same trap, new numbers: what is −4 − (−1)?",options:["−5","5","−3","3"],answer:2,explain:"−4 + 1 = −3."}},
+
+ {id:"ratio",subject:"Maths",concept:"Scaling ratios",prompt:"A recipe uses flour : sugar = 2 : 3. You use 6 cups of flour. How much sugar?",
+  options:[
+   {t:"7 cups",err:"Conceptual",why:"You added the same amount to both sides (2+4=6, so 3+4=7). Ratios scale by multiplying, not by adding — adding changes the taste.",fix:"Flour tripled (2→6), so sugar triples too: 3 × 3 = 9 cups."},
+   {t:"9 cups",correct:true,why:"Correct — scale factor 3 applied to both parts: 2:3 becomes 6:9.",fix:"Same multiplier on every part keeps the ratio — and the recipe — intact."},
+   {t:"6 cups",err:"Reading the question",why:"Equal amounts would be a 1:1 ratio, not 2:3. The sugar must stay larger than the flour.",fix:"Check proportion: sugar > flour in the original, so sugar > 6 in the answer."},
+   {t:"12 cups",err:"Procedural",why:"You multiplied 6 × 2 or doubled the wrong part. The scale factor comes from flour: 6 ÷ 2 = 3.",fix:"Find the multiplier from the part you know, then apply it to the part you want."}],
+  variant:{prompt:"Same trap, new numbers: paint mix blue : white = 3 : 5. You use 9 litres of blue. White?",options:["11 litres","10 litres","15 litres","25 litres"],answer:2,explain:"Blue tripled (3→9), so white triples: 5 × 3 = 15 litres."}}
+];
+
+const SAMPLE_CLASS = {"Conceptual":14,"Procedural":8,"Reading the question":6,"Sign / slip":5};
+let state = {current:0, selected:null, phase:"answer", variantSelected:null,
+  stats:{attempts:0, first:0, variant:0, errors:{}, done:{}}};
+try{ const saved = JSON.parse(localStorage.getItem("waa_stats")); if(saved) state.stats = saved; }catch(e){}
+
+const $ = id => document.getElementById(id);
+function save(){ try{ localStorage.setItem("waa_stats", JSON.stringify(state.stats)); }catch(e){} }
+
+function renderPicker(){
+  $("picker").innerHTML = PROBLEMS.map((p,i)=>
+    `<button class="pick ${i===state.current?'active':''}" data-i="${i}">
+       <span class="subj">${p.subject}</span>${state.stats.done[p.id]?'<span class="done">✓</span>':''}
+       <span class="concept">${p.concept}</span></button>`).join("");
+  document.querySelectorAll(".pick").forEach(b=>b.onclick=()=>{state.current=+b.dataset.i;state.selected=null;state.phase="answer";state.variantSelected=null;render();});
+}
+function bars(counts, cls){
+  const max = Math.max(1,...Object.values(counts));
+  return ERROR_TYPES.map((t,i)=>{
+    const v = counts[t]||0;
+    return `<div class="bar-row"><span>${t}</span><div class="bar"><i class="${cls[i]}" style="width:${v/max*100}%"></i></div><span>${v}</span></div>`;
+  }).join("");
+}
+function renderPattern(){
+  $("stAttempts").textContent = state.stats.attempts;
+  $("stFirst").textContent = state.stats.first;
+  $("stVariant").textContent = state.stats.variant;
+  $("pattern").innerHTML = bars(state.stats.errors, ["","amber","teal","violet"]);
+  const top = ERROR_TYPES.slice().sort((a,b)=>(state.stats.errors[b]||0)-(state.stats.errors[a]||0))[0];
+  if(state.stats.attempts>0 && (state.stats.errors[top]||0)>0){
+    const advice = {"Conceptual":"Revisit the underlying idea before more drill — the method is fine, the model is not.",
+      "Procedural":"Slow down and name each step; your understanding is ahead of your execution.",
+      "Reading the question":"Underline what is actually asked before calculating. Cheap fix, big payoff.",
+      "Sign / slip":"Rewrite the expression first, then compute. Most slips happen mid-step."}[top];
+    $("patternNote").textContent = `Dominant error so far: ${top}. ${advice}`;
+  }
+  $("classPattern").innerHTML = bars(SAMPLE_CLASS, ["","amber","teal","violet"]);
+}
+function renderStage(){
+  const p = PROBLEMS[state.current];
+  let html = `<div class="meta">${p.subject} · ${p.concept} · case ${state.current+1} of ${PROBLEMS.length}</div>
+    <div class="q">${p.prompt}</div><div class="options">`;
+  p.options.forEach((o,i)=>{
+    let cls = "opt";
+    if(state.phase!=="answer"){ if(o.correct) cls+=" right"; else if(i===state.selected) cls+=" wrong"; }
+    else if(i===state.selected) cls+=" sel";
+    html += `<button class="${cls}" data-i="${i}" ${state.phase!=="answer"?"disabled":""}>${o.t}</button>`;
+  });
+  html += `</div>`;
+  if(state.phase==="answer"){
+    html += `<button class="btn" id="checkBtn" ${state.selected===null?"disabled":""}>Run the autopsy</button>`;
+  } else {
+    const o = p.options[state.selected];
+    html += `<div class="autopsy ${o.correct?'good':''}">
+      <span class="tag ${o.correct?'good':''}">${o.correct?'Correct — and here is why it was tempting':'Cause of error: '+o.err}</span>
+      <p>${o.why}</p><div class="fix"><b>The fix:</b> ${o.fix}</div></div>`;
+    if(state.phase==="autopsy"){
+      html += `<div class="variant"><span class="tag teal">Prove it — same trap</span>
+        <div class="q" style="font-size:20px">${p.variant.prompt}</div><div class="options">`;
+      p.variant.options.forEach((t,i)=>{
+        html += `<button class="opt ${i===state.variantSelected?'sel':''}" data-v="${i}">${t}</button>`;
+      });
+      html += `</div><button class="btn teal" id="variantBtn" ${state.variantSelected===null?"disabled":""}>Check variant</button></div>`;
+    } else if(state.phase==="done"){
+      const won = state.variantSelected===p.variant.answer;
+      html += `<div class="variant"><span class="tag ${won?'good':'violet'}">${won?'Trap beaten':'Trap sprang again'}</span>
+        <p style="line-height:1.55">${p.variant.explain}</p>
+        <button class="btn" id="nextBtn">${state.current<PROBLEMS.length-1?'Next case file':'Back to first case'}</button></div>`;
+    }
+  }
+  $("stage").innerHTML = html;
+  document.querySelectorAll("#stage .opt[data-i]").forEach(b=>b.onclick=()=>{state.selected=+b.dataset.i;renderStage();});
+  document.querySelectorAll("#stage .opt[data-v]").forEach(b=>b.onclick=()=>{state.variantSelected=+b.dataset.v;renderStage();});
+  const check = $("checkBtn");
+  if(check) check.onclick = ()=>{
+    const o = p.options[state.selected];
+    state.stats.attempts++;
+    if(o.correct) state.stats.first++;
+    else state.stats.errors[o.err] = (state.stats.errors[o.err]||0)+1;
+    state.phase = "autopsy"; save(); render();
+  };
+  const vb = $("variantBtn");
+  if(vb) vb.onclick = ()=>{
+    if(state.variantSelected===p.variant.answer) state.stats.variant++;
+    state.stats.done[p.id] = true;
+    state.phase = "done"; save(); render();
+  };
+  const nb = $("nextBtn");
+  if(nb) nb.onclick = ()=>{
+    state.current = (state.current+1)%PROBLEMS.length;
+    state.selected=null; state.variantSelected=null; state.phase="answer"; render();
+  };
+}
+function render(){ renderPicker(); renderPattern(); renderStage(); }
+$("resetBtn").onclick = ()=>{ state.stats={attempts:0,first:0,variant:0,errors:{},done:{}}; save(); render(); };
+$("copyBtn").onclick = async ()=>{
+  const top = ERROR_TYPES.slice().sort((a,b)=>(state.stats.errors[b]||0)-(state.stats.errors[a]||0))[0];
+  const text = `Wrong Answer Autopsy summary: ${state.stats.attempts} attempts, ${state.stats.first} right first try, ${state.stats.variant} traps beaten. Dominant error type: ${(state.stats.errors[top]||0)>0?top:"none yet"}.`;
+  try{ await navigator.clipboard.writeText(text); $("copyBtn").textContent="Copied ✓"; }
+  catch(e){ $("copyBtn").textContent=text; }
+  setTimeout(()=>$("copyBtn").textContent="Copy my summary",2500);
+};
+render();
+</script>
+</body>
+</html>
